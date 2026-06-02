@@ -1,0 +1,419 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Text Match Cut Video Generator</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}"> <!-- Optional CSS -->
+    <style>
+        /* Basic inline styles if not using style.css */
+        body { font-family: sans-serif; line-height: 1.6; padding: 20px; }
+        .form-group { margin-bottom: 15px; }
+        label { display: block; margin-bottom: 5px; font-weight: bold;}
+        input[type="text"], input[type="number"], input[type="color"], select {
+            width: 100%; padding: 8px; box-sizing: border-box; max-width: 400px;
+        }
+        button { padding: 10px 20px; cursor: pointer; background-color: #007bff; color: white; border: none; border-radius: 4px; }
+        button:hover { background-color: #0056b3; }
+        .result, .error { margin-top: 20px; padding: 15px; border-radius: 4px; }
+        .result { background-color: #d4edda; border: 1px solid #c3e6cb; color: #155724; }
+        .error { background-color: #f8d7da; border: 1px solid #f5c6cb; color: #721c24; }
+        .loading { display: none; margin-top: 20px; } /* Initially hidden */
+    </style>
+</head>
+<body>
+    <h1>Text Match Cut Video Generator</h1>
+
+    {% if error %}
+        <div class="error">
+            <strong>Error:</strong> {{ error }}
+        </div>
+    {% endif %}
+
+    {% if filename %}
+        <div class="result">
+            <p>Video generated successfully!</p>
+            <a href="{{ url_for('download_file', filename=filename) }}" download>Download {{ filename }}</a>
+        </div>
+    {% endif %}
+
+    <form method="POST" action="{{ url_for('generate') }}" id="videoForm" enctype="multipart/form-data">
+        <div class="form-group">
+            <label for="highlighted_text">Highlighted Text:</label>
+            <input type="text" id="highlighted_text" name="highlighted_text" value="Mother of Dragons" required>
+        </div>
+
+        <!-- NEW: Image Context Section -->
+        <fieldset style="border: 1px solid #ddd; padding: 15px; border-radius: 6px; margin-bottom: 20px;">
+            <legend style="padding: 0 10px; font-weight: bold; color: #007bff;">Visual Context (AI Vision)</legend>
+            
+            <div class="form-group">
+                <label for="context_image">Upload Context Photo (Optional):</label>
+                <input type="file" id="context_image" name="context_image" accept="image/*">
+                <small style="color: #666; display: block; margin-top: 5px;">If uploaded, AI will describe this photo and generate background text based on its details!</small>
+            </div>
+
+            <div class="form-group">
+                <label for="ai_provider">AI Provider:</label>
+                <select id="ai_provider" name="ai_provider">
+                    <option value="gemini" selected>Google Gemini (Free Tier / Highly Recommended)</option>
+                    <option value="mistral">Mistral AI</option>
+                    <option value="ollama">Ollama (Local / Free)</option>
+                    <option value="none">Disable AI (Use Random Words)</option>
+                </select>
+            </div>
+
+            <!-- NEW: Ollama Model field -->
+            <div class="form-group" id="ollama_model_group" style="display: none;">
+                <label for="ollama_model">Ollama Model Name:</label>
+                <input type="text" id="ollama_model" name="ollama_model" value="llava" placeholder="e.g., llava, llama3, mistral...">
+                <small style="color: #666; display: block; margin-top: 5px;">
+                    Ensure Ollama is running locally. Use a vision model like <strong>llava</strong> or <strong>bakllava</strong> to analyze photos, or <strong>llama3</strong> for text-only context.
+                </small>
+            </div>
+
+            <div class="form-group" id="api_key_group">
+                <label for="api_key">API Key (Optional if set in environment):</label>
+                <input type="password" id="api_key" name="api_key" placeholder="Paste your API key here...">
+                <small id="api_key_help" style="color: #666; display: block; margin-top: 5px;">
+                    Google Gemini API keys are completely <strong>FREE</strong>! You can get a free key in 10 seconds at <a href="https://aistudio.google.com/" target="_blank" style="color: #007bff; text-decoration: underline;">Google AI Studio</a>.
+                </small>
+            </div>
+        </fieldset>
+
+        <fieldset style="border: 1px solid #ddd; padding: 15px; border-radius: 6px; margin-bottom: 20px;">
+            <legend style="padding: 0 10px; font-weight: bold; color: #007bff;">Text Source</legend>
+            <div class="form-group">
+                <label for="text_source_mode">Text Input Mode:</label>
+                <select id="text_source_mode" name="text_source_mode">
+                    <option value="generate" selected>Auto-Generate Text (AI or Random)</option>
+                    <option value="manual">Manual Text Entry (Enter custom lines)</option>
+                    <option value="url">URL Scraping (Extract from website)</option>
+                </select>
+            </div>
+
+            <div class="form-group" id="manual_text_group" style="display: none;">
+                <label for="custom_text">Paste Article / Raw Text:</label>
+                <textarea id="custom_text" name="custom_text" rows="10" style="width: 100%; max-width: 500px; padding: 8px; box-sizing: border-box;" placeholder="Paste a large block of text or an entire article here..."></textarea>
+                <small style="color: #666; display: block; margin-top: 5px;">
+                    We will automatically search this text, find all sentences containing your **Highlighted Text**, and extract them into video blocks!
+                </small>
+            </div>
+
+            <div class="form-group" id="url_scrape_group" style="display: none;">
+                <label>Website URLs:</label>
+                <div id="urls_container">
+                    <div class="url-item" style="margin-bottom: 10px; display: flex; max-width: 500px;">
+                        <input type="url" name="scrape_url" placeholder="https://en.wikipedia.org/wiki/Dragon" style="flex-grow: 1; padding: 8px; box-sizing: border-box; margin-right: 5px;">
+                        <button type="button" class="remove-url-btn" style="background-color: #dc3545; color: white; border: none; border-radius: 4px; padding: 0 10px; cursor: pointer;">X</button>
+                    </div>
+                </div>
+                <button type="button" id="add_url_btn" style="background-color: #28a745; margin-top: 5px; padding: 6px 12px; font-size: 0.9em; color: white; border: none; border-radius: 4px; cursor: pointer;">+ Add URL</button>
+                <small style="color: #666; display: block; margin-top: 10px;">
+                    We will fetch all pages and find sentences containing your **Highlighted Text**.
+                </small>
+            </div>
+        </fieldset>
+
+        <div class="form-group">
+            <label for="duration">Duration (seconds):</label>
+            <input type="number" id="duration" name="duration" value="5" min="1" max="30" required>
+        </div>
+
+        <div class="form-group">
+            <label for="fps">Frames Per Second (FPS):</label>
+            <input type="number" id="fps" name="fps" value="10" min="1" max="30" required>
+        </div>
+
+        <div class="form-group">
+             <label for="width">Video Width (px):</label>
+             <input type="number" id="width" name="width" value="1024" min="256" max="1920" required>
+         </div>
+         <div class="form-group">
+             <label for="height">Video Height (px):</label>
+             <input type="number" id="height" name="height" value="1024" min="256" max="1920" required>
+         </div>
+
+        <div class="form-group">
+            <label for="highlight_color">Highlight Color:</label>
+            <input type="color" id="highlight_color" name="highlight_color" value="#ffff00"> <!-- Default yellow -->
+        </div>
+
+        <div class="form-group">
+            <label for="text_color">Text Color:</label>
+            <input type="color" id="text_color" name="text_color" value="#000000"> <!-- Default black -->
+        </div>
+
+        <div class="form-group">
+            <label for="background_color">Background Color:</label>
+            <input type="color" id="background_color" name="background_color" value="#ffffff"> <!-- Default white -->
+        </div>
+
+         <div class="form-group">
+            <label for="blur_type">Blur Type:</label>
+            <select id="blur_type" name="blur_type">
+                <option value="gaussian">Gaussian</option>
+                <option value="radial" selected>Radial</option>
+                <option value="none">None</option>
+            </select>
+        </div>
+
+        <div class="form-group">
+            <label for="blur_radius">Blur Radius (0 for none):</label>
+            <input type="number" id="blur_radius" name="blur_radius" value="4.0" step="0.1" min="0" max="50" required>
+        </div>
+
+        <fieldset style="border: 1px solid #ddd; padding: 15px; border-radius: 6px; margin-bottom: 20px;">
+            <legend style="padding: 0 10px; font-weight: bold; color: #007bff;">Effect Style</legend>
+            <div class="form-group">
+                <label for="frame_style">Frame Style:</label>
+                <select id="frame_style" name="frame_style">
+                    <option value="classic" selected>Classic (Rendered Text)</option>
+                    <option value="web_search">Web Screenshot (Real Webpage)</option>
+                </select>
+                <small id="frame_style_help" style="color: #666; display: block; margin-top: 5px;">
+                    <strong>Web Screenshot</strong> requires URL Scraping mode. It takes real screenshots of the webpage with highlighted text.
+                </small>
+            </div>
+            <div class="form-group">
+                <label for="cinematic_effect" style="display: inline; font-weight: normal; cursor: pointer;">
+                    <input type="checkbox" id="cinematic_effect" name="cinematic_effect" value="1" style="width: auto; margin-right: 8px;">
+                    <strong>Cinematic Paper Cut</strong> — Adds torn paper edges, drop shadow, and film grain texture
+                </label>
+            </div>
+            <div class="form-group">
+                <label for="pan_zoom" style="display: inline; font-weight: normal; cursor: pointer;">
+                    <input type="checkbox" id="pan_zoom" name="pan_zoom" value="1" style="width: auto; margin-right: 8px;">
+                    <strong>Pan & Zoom (Ken Burns)</strong> — Smooth camera motion zooming toward the highlighted text
+                </label>
+            </div>
+            <div class="form-group">
+                <label for="sound_effect">Match Cut Sound Effect:</label>
+                <select id="sound_effect" name="sound_effect">
+                    <option value="combo" selected>Combo (Main Match + Frame Rhythm)</option>
+                    <option value="tick_tock">Tick / Tock (Rhythmic Documentary Style)</option>
+                    <option value="shutter">Shutter Only (Full-Video Shutter Rhythm)</option>
+                    <option value="frame_pulse">Frame Pulse (Sound on every frame)</option>
+                    <option value="whoosh">Whoosh (Sweep Sound)</option>
+                    <option value="snap">Snap (Sharp Click)</option>
+                    <option value="none">None (No Audio)</option>
+                </select>
+                <small style="color: #666; display: block; margin-top: 5px;">
+                    <strong>Combo:</strong> Main match cut sound plus rhythmic frame pulses for a cinematic effect.
+                    <strong>Tick / Tock:</strong> Alternating tick/tock pulses like documentary rhythm.
+                    <strong>Shutter Only:</strong> A repeating shutter sound track across the whole video with no other effect.
+                    <strong>Frame Pulse:</strong> A click/pulse on every frame to emphasize the cut. 
+                    <strong>Whoosh:</strong> Smooth sweep effect.
+                    <strong>Snap:</strong> Sharp, punchy click.
+                </small>
+            </div>
+            <div class="form-group" style="border-top:1px solid #eee; padding-top:15px; margin-top:15px;">
+                <label for="enable_camera_shutter" style="display: inline; font-weight: normal; cursor: pointer;">
+                    <input type="checkbox" id="enable_camera_shutter" name="enable_camera_shutter" value="1" style="width: auto; margin-right: 8px;">
+                    <strong>Enable Camera Shutter Transition</strong> — Adds a DSLR-style shutter overlay between text match scenes.
+                </label>
+            </div>
+            <div class="form-group">
+                <label for="camera_shutter_duration_ms">Shutter Duration (ms):</label>
+                <input type="number" id="camera_shutter_duration_ms" name="camera_shutter_duration_ms" value="120" step="10" min="40" max="500">
+            </div>
+            <div class="form-group">
+                <label for="camera_flash_intensity">Flash Intensity:</label>
+                <input type="number" id="camera_flash_intensity" name="camera_flash_intensity" value="0.35" step="0.05" min="0" max="1">
+            </div>
+            <div class="form-group">
+                <label for="camera_sound_volume">Shutter Sound Volume:</label>
+                <input type="number" id="camera_sound_volume" name="camera_sound_volume" value="0.9" step="0.05" min="0" max="1">
+                <small style="color: #666; display: block; margin-top: 5px;">
+                    The shutter sound will sync to the shutter close animation.
+                </small>
+            </div>
+        </fieldset>
+
+        <button type="submit" id="generateButton" style="background-color: #28a745; margin-bottom: 10px;">Generate Full Video</button>
+        <button type="button" id="previewButton" style="background-color: #6c757d; margin-left: 10px; margin-bottom: 10px;">Preview Effect</button>
+        <button type="button" id="previewShutterButton" style="background-color: #17a2b8; margin-left: 10px; margin-bottom: 10px;">Preview Camera Shutter</button>
+    </form>
+
+    <div class="loading" id="loadingIndicator">
+        <p>Generating video... This may take a minute or two.</p>
+        <!-- Add a spinner or progress animation here if desired -->
+        <img src="https://i.gifer.com/ZZ5H.gif" alt="Loading..." width="50"> <!-- Example spinner -->
+    </div>
+
+    <div id="previewContainer" style="display: none; margin-top: 20px; border: 1px solid #ddd; padding: 15px; border-radius: 6px; text-align: center;">
+        <h3 style="margin-top: 0;">Live Preview</h3>
+        <p style="color: #666; font-size: 0.9em; margin-bottom: 10px;">Showing how the highlight, colors, and blur will look on a sample frame.</p>
+        <img id="previewImage" src="" alt="Effect Preview" style="max-width: 100%; max-height: 500px; box-shadow: 0 4px 8px rgba(0,0,0,0.1); border-radius: 4px;">
+    </div>
+
+    <div id="shutterPreviewContainer" style="display: none; margin-top: 20px; border: 1px solid #ddd; padding: 15px; border-radius: 6px; text-align: center;">
+        <h3 style="margin-top: 0;">Camera Shutter Transition Preview</h3>
+        <p style="color: #666; font-size: 0.9em; margin-bottom: 10px;">A preview of your camera shutter animation with the configured duration and flash intensity.</p>
+        <video id="shutterPreviewVideo" src="" style="max-width: 100%; max-height: 500px; box-shadow: 0 4px 8px rgba(0,0,0,0.1); border-radius: 4px; background-color: #000;" controls="controls"></video>
+    </div>
+
+     <script>
+        const form = document.getElementById('videoForm');
+        const loadingIndicator = document.getElementById('loadingIndicator');
+        const submitButton = document.getElementById('generateButton');
+        const aiProvider = document.getElementById('ai_provider');
+        const apiKeyGroup = document.getElementById('api_key_group');
+        const apiKeyHelp = document.getElementById('api_key_help');
+        const ollamaModelGroup = document.getElementById('ollama_model_group');
+        const textSourceMode = document.getElementById('text_source_mode');
+        const manualTextGroup = document.getElementById('manual_text_group');
+        const urlScrapeGroup = document.getElementById('url_scrape_group');
+        const previewButton = document.getElementById('previewButton');
+        const previewContainer = document.getElementById('previewContainer');
+        const previewImage = document.getElementById('previewImage');
+        const previewShutterButton = document.getElementById('previewShutterButton');
+        const shutterPreviewContainer = document.getElementById('shutterPreviewContainer');
+        const shutterPreviewVideo = document.getElementById('shutterPreviewVideo');
+
+        function updateApiFields() {
+            const provider = aiProvider.value;
+            if (provider === 'none') {
+                apiKeyGroup.style.display = 'none';
+                ollamaModelGroup.style.display = 'none';
+            } else if (provider === 'ollama') {
+                apiKeyGroup.style.display = 'none';
+                ollamaModelGroup.style.display = 'block';
+            } else {
+                apiKeyGroup.style.display = 'block';
+                ollamaModelGroup.style.display = 'none';
+                if (provider === 'gemini') {
+                    apiKeyHelp.innerHTML = 'Google Gemini API keys are completely <strong>FREE</strong>! You can get a free key in 10 seconds at <a href="https://aistudio.google.com/" target="_blank" style="color: #007bff; text-decoration: underline;">Google AI Studio</a>.';
+                } else if (provider === 'mistral') {
+                    apiKeyHelp.innerHTML = 'Mistral AI API keys can be generated from the <a href="https://console.mistral.ai/" target="_blank" style="color: #007bff; text-decoration: underline;">Mistral Console</a>.';
+                }
+            }
+        }
+
+        function updateTextModeFields() {
+            if (textSourceMode.value === 'manual') {
+                manualTextGroup.style.display = 'block';
+                urlScrapeGroup.style.display = 'none';
+                document.getElementById('custom_text').required = true;
+                document.querySelectorAll('input[name="scrape_url"]').forEach(input => input.required = false);
+            } else if (textSourceMode.value === 'url') {
+                manualTextGroup.style.display = 'none';
+                urlScrapeGroup.style.display = 'block';
+                document.getElementById('custom_text').required = false;
+                document.querySelectorAll('input[name="scrape_url"]').forEach(input => input.required = true);
+            } else {
+                manualTextGroup.style.display = 'none';
+                urlScrapeGroup.style.display = 'none';
+                document.getElementById('custom_text').required = false;
+                document.querySelectorAll('input[name="scrape_url"]').forEach(input => input.required = false);
+            }
+        }
+
+        aiProvider.addEventListener('change', updateApiFields);
+        textSourceMode.addEventListener('change', updateTextModeFields);
+        updateApiFields(); // Initial call
+        updateTextModeFields(); // Initial call
+
+        // Dynamic Add / Remove URL handlers
+        const urlsContainer = document.getElementById('urls_container');
+        const addUrlBtn = document.getElementById('add_url_btn');
+
+        if (addUrlBtn) {
+            addUrlBtn.addEventListener('click', function() {
+                const item = document.createElement('div');
+                item.className = 'url-item';
+                item.style.marginBottom = '10px';
+                item.style.display = 'flex';
+                item.style.maxWidth = '500px';
+                
+                item.innerHTML = `
+                    <input type="url" name="scrape_url" placeholder="https://en.wikipedia.org/wiki/Dragon" style="flex-grow: 1; padding: 8px; box-sizing: border-box; margin-right: 5px;" required>
+                    <button type="button" class="remove-url-btn" style="background-color: #dc3545; color: white; border: none; border-radius: 4px; padding: 0 10px; cursor: pointer;">X</button>
+                `;
+                
+                urlsContainer.appendChild(item);
+                
+                // Wire remove button
+                item.querySelector('.remove-url-btn').addEventListener('click', function() {
+                    item.remove();
+                });
+            });
+            
+            // Wire existing remove buttons
+            document.querySelectorAll('.remove-url-btn').forEach(btn => {
+                btn.addEventListener('click', function(e) {
+                    e.target.closest('.url-item').remove();
+                });
+            });
+        }
+
+        form.addEventListener('submit', function(e) {
+            submitButton.disabled = true;
+            submitButton.textContent = 'Generating...';
+            loadingIndicator.style.display = 'block';
+        });
+
+        previewButton.addEventListener('click', function() {
+            previewButton.disabled = true;
+            previewButton.textContent = 'Generating Preview...';
+            
+            const formData = new FormData(form);
+            
+            fetch('/preview', {
+                method: 'POST',
+                body: formData
+            })
+            .then(response => response.json())
+            .then(data => {
+                if (data.error) {
+                    alert('Preview Error: ' + data.error);
+                } else if (data.url) {
+                    // Append a timestamp to avoid caching
+                    previewImage.src = data.url + '?t=' + new Date().getTime();
+                    previewContainer.style.display = 'block';
+                    previewContainer.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+                }
+            })
+            .catch(err => {
+                alert('An error occurred generating the preview.');
+                console.error(err);
+            })
+            .finally(() => {
+                previewButton.disabled = false;
+                previewButton.textContent = 'Preview Effect';
+            });
+        });
+
+        previewShutterButton.addEventListener('click', function() {
+            previewShutterButton.disabled = true;
+            previewShutterButton.textContent = 'Generating Shutter Preview...';
+            
+            const formData = new FormData(form);
+            
+            fetch('/preview_camera_shutter', {
+                method: 'POST',
+                body: formData
+            })
+            .then(response => response.json())
+            .then(data => {
+                if (data.error) {
+                    alert('Shutter Preview Error: ' + data.error);
+                } else if (data.url) {
+                    shutterPreviewVideo.src = data.url + '?t=' + new Date().getTime();
+                    shutterPreviewContainer.style.display = 'block';
+                    shutterPreviewContainer.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+                }
+            })
+            .catch(err => {
+                alert('An error occurred generating the shutter preview.');
+                console.error(err);
+            })
+            .finally(() => {
+                previewShutterButton.disabled = false;
+                previewShutterButton.textContent = 'Preview Camera Shutter';
+            });
+        });
+    </script>
+
+</body>
+</html>

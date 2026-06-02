@@ -1,0 +1,79 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <!-- Viewport for mobile optimization and PWA feeling -->
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+    
+    <!-- Prevent caching so phone always gets latest code -->
+    <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
+    <meta http-equiv="Pragma" content="no-cache">
+    <meta http-equiv="Expires" content="0">
+    
+    <!-- PWA settings -->
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <meta name="mobile-web-app-capable" content="yes">
+    
+    <title>Pro Remote Mouse</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}?v=3">
+    <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/socket.io/4.7.1/socket.io.min.js"></script>
+</head>
+<body>
+    <!-- Hidden input to trigger keyboard -->
+    <input type="text" id="keyboard-input" autocomplete="off" autocapitalize="off" spellcheck="false">
+
+    <div class="app-container">
+        <header>
+            <div class="status">
+                <span class="dot" id="connection-dot"></span>
+                <span id="connection-text">Connecting...</span>
+            </div>
+            <div class="logo">PRO MOUSE</div>
+        </header>
+
+        <!-- Premium Utility Actions -->
+        <div class="utility-bar">
+            <button class="util-btn" id="drag-lock-btn">
+                <span class="icon">🔒</span> Drag Lock
+            </button>
+            <button class="util-btn" id="kbd-btn">
+                <span class="icon">⌨️</span> Keyboard
+            </button>
+            <button class="util-btn" id="middle-click-btn">
+                <span class="icon">🖱️</span> Middle
+            </button>
+        </div>
+
+        <!-- Main Touch Area -->
+        <div class="main-touch-container">
+            <div class="trackpad" id="trackpad">
+                <div class="instructions">
+                    <p class="main-instruction">Move finger to move cursor</p>
+                    <p class="sub-instruction">Tap = Left Click</p>
+                    <p class="sub-instruction">2-Finger Tap = Right Click</p>
+                    <p class="sub-instruction">2-Finger Drag = Scroll</p>
+                </div>
+            </div>
+            
+            <!-- Dedicated Scroll Bar on the right side -->
+            <div class="scrollbar" id="scrollbar">
+                <div class="scroll-track">
+                    <span class="scroll-arrow">▲</span>
+                    <span class="scroll-label">SCROLL</span>
+                    <span class="scroll-arrow">▼</span>
+                </div>
+            </div>
+        </div>
+
+        <!-- Primary Mouse Click Buttons -->
+        <div class="buttons">
+            <button class="mouse-btn left-btn" id="left-click">LEFT CLICK</button>
+            <button class="mouse-btn right-btn" id="right-click">RIGHT CLICK</button>
+        </div>
+    </div>
+
+    <script src="{{ url_for('static', filename='script.js') }}?v=3"></script>
+</body>
+</html>

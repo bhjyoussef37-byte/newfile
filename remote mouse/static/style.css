@@ -1,0 +1,279 @@
+:root {
+    --bg-gradient: linear-gradient(135deg, #090d16 0%, #111827 100%);
+    --panel-bg: rgba(30, 41, 59, 0.4);
+    --panel-border: rgba(255, 255, 255, 0.08);
+    --panel-glow: 0 8px 32px 0 rgba(0, 0, 0, 0.37);
+    
+    --btn-bg: rgba(51, 65, 85, 0.6);
+    --btn-border: rgba(255, 255, 255, 0.05);
+    --btn-active: rgba(59, 130, 246, 0.2);
+    
+    --text-primary: #f8fafc;
+    --text-secondary: #94a3b8;
+    
+    --accent: #3b82f6;
+    --accent-glow: rgba(59, 130, 246, 0.5);
+    --success: #10b981;
+    --danger: #ef4444;
+}
+
+/* ===== GLOBAL ANTI-SELECTION ===== */
+* {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+    -webkit-tap-highlight-color: transparent;
+    -webkit-touch-callout: none;
+    -webkit-user-select: none;
+    -khtml-user-select: none;
+    -moz-user-select: none;
+    -ms-user-select: none;
+    user-select: none;
+    touch-action: manipulation;
+}
+
+body {
+    font-family: 'Outfit', sans-serif;
+    background: var(--bg-gradient);
+    color: var(--text-primary);
+    overflow: hidden;
+    overscroll-behavior: none;
+    -webkit-overflow-scrolling: none;
+    min-height: 100vh;
+    /* Extra anti-selection */
+    -webkit-user-select: none;
+    user-select: none;
+    touch-action: none;
+}
+
+/* Hidden input for keyboard trigger */
+#keyboard-input {
+    position: absolute;
+    left: -9999px;
+    opacity: 0;
+    pointer-events: none;
+}
+
+.app-container {
+    display: flex;
+    flex-direction: column;
+    height: 100vh;
+    height: 100dvh;
+    padding: 16px;
+    gap: 16px;
+}
+
+header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 4px;
+}
+
+.logo {
+    font-size: 1.1rem;
+    font-weight: 800;
+    letter-spacing: 2px;
+    background: linear-gradient(90deg, #3b82f6, #60a5fa);
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+}
+
+.status {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 0.85rem;
+    font-weight: 500;
+    color: var(--text-secondary);
+}
+
+.dot {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background-color: var(--danger);
+    box-shadow: 0 0 8px var(--danger);
+    transition: all 0.3s ease;
+}
+
+.dot.connected {
+    background-color: var(--success);
+    box-shadow: 0 0 8px var(--success);
+}
+
+/* Utility action bar */
+.utility-bar {
+    display: flex;
+    gap: 10px;
+    justify-content: space-between;
+}
+
+.util-btn {
+    flex: 1;
+    background: var(--panel-bg);
+    border: 1px solid var(--panel-border);
+    color: var(--text-primary);
+    padding: 12px 8px;
+    border-radius: 14px;
+    font-family: inherit;
+    font-size: 0.9rem;
+    font-weight: 600;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    transition: all 0.2s ease;
+    backdrop-filter: blur(12px);
+    -webkit-backdrop-filter: blur(12px);
+    /* Prevent selection */
+    -webkit-user-select: none;
+    user-select: none;
+    touch-action: manipulation;
+}
+
+.util-btn:active, .util-btn.active {
+    background: var(--btn-active);
+    border-color: var(--accent);
+    box-shadow: 0 0 10px var(--accent-glow);
+    transform: scale(0.96);
+}
+
+/* Main touch screen layout */
+.main-touch-container {
+    display: flex;
+    flex: 1;
+    gap: 12px;
+}
+
+/* ===== TRACKPAD — the critical touch area ===== */
+.trackpad {
+    flex: 9;
+    background: var(--panel-bg);
+    border: 1px solid var(--panel-border);
+    border-radius: 24px;
+    box-shadow: var(--panel-glow);
+    position: relative;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    backdrop-filter: blur(16px);
+    -webkit-backdrop-filter: blur(16px);
+    transition: background-color 0.2s ease;
+    /* CRITICAL: prevent ALL default touch behavior */
+    touch-action: none;
+    -webkit-touch-callout: none;
+    -webkit-user-select: none;
+    user-select: none;
+    -ms-touch-action: none;
+}
+
+/* Active drag states for feedback */
+.trackpad.dragging {
+    background-color: rgba(59, 130, 246, 0.1);
+    border-color: var(--accent);
+}
+
+.instructions {
+    text-align: center;
+    color: var(--text-secondary);
+    pointer-events: none;
+    padding: 20px;
+    /* Ensure instruction text can NEVER be selected */
+    -webkit-user-select: none;
+    user-select: none;
+}
+
+.main-instruction {
+    font-size: 1rem;
+    font-weight: 600;
+    color: var(--text-primary);
+    margin-bottom: 12px;
+    opacity: 0.8;
+    pointer-events: none;
+}
+
+.sub-instruction {
+    font-size: 0.8rem;
+    margin: 6px 0;
+    opacity: 0.5;
+    pointer-events: none;
+}
+
+/* Scroll bar container */
+.scrollbar {
+    flex: 1.5;
+    background: var(--panel-bg);
+    border: 1px solid var(--panel-border);
+    border-radius: 24px;
+    box-shadow: var(--panel-glow);
+    backdrop-filter: blur(16px);
+    -webkit-backdrop-filter: blur(16px);
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    transition: background-color 0.15s;
+    /* Prevent default touch behavior */
+    touch-action: none;
+    -webkit-user-select: none;
+    user-select: none;
+}
+
+.scrollbar:active {
+    background-color: rgba(59, 130, 246, 0.08);
+}
+
+.scroll-track {
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    height: 80%;
+    align-items: center;
+    pointer-events: none;
+    color: var(--text-secondary);
+    font-weight: 700;
+    font-size: 0.75rem;
+}
+
+.scroll-label {
+    writing-mode: vertical-rl;
+    text-orientation: mixed;
+    letter-spacing: 3px;
+    opacity: 0.4;
+}
+
+.scroll-arrow {
+    opacity: 0.3;
+    font-size: 0.6rem;
+}
+
+/* Primary mouse buttons */
+.buttons {
+    display: flex;
+    gap: 16px;
+    height: 75px;
+}
+
+.mouse-btn {
+    flex: 1;
+    background: linear-gradient(180deg, #1e293b 0%, #0f172a 100%);
+    border: 1px solid var(--panel-border);
+    color: var(--text-primary);
+    border-radius: 18px;
+    font-size: 1rem;
+    font-weight: 700;
+    font-family: inherit;
+    box-shadow: var(--panel-glow);
+    letter-spacing: 1px;
+    transition: all 0.1s ease;
+    /* Prevent selection */
+    -webkit-user-select: none;
+    user-select: none;
+    touch-action: manipulation;
+}
+
+.mouse-btn:active {
+    transform: scale(0.96);
+    background: var(--accent);
+    box-shadow: 0 0 15px var(--accent-glow);
+}
